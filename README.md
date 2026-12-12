@@ -67,6 +67,38 @@ save_results(result, "my_model", notes="initial run")
 
 ---
 
+## ARIMA and SARIMA
+
+Start with [04_statistical_models.ipynb](notebooks/04_statistical_models.ipynb). It walks through the August 2016 forecast, checks residuals and compares the models across all 13 monthly test windows.
+
+Run from the repository root after installing the dependencies above. For this section alone, NumPy, pandas, matplotlib and statsmodels are sufficient, plus Jupyter for the notebook.
+
+```bash
+python -m src.run_stats monthly
+python -m src.run_stats hourly
+python -m unittest discover -s tests -v
+```
+
+### PJME monthly mean load · 12 months ahead
+
+We chose orders by the lowest MAE over five non-overlapping annual forecasts within training (August 2010 through July 2015). The orders stayed fixed during validation and testing. Each new forecast used all observations available before its start date.
+
+| Test model | MAE (MW) | RMSE (MW) | MAPE |
+|---|---:|---:|---:|
+| Seasonal naïve, same month last year | 1,598.75 | 2,164.10 | 5.01% |
+| ARIMA(2,0,2) | 1,798.40 | 2,410.34 | 5.92% |
+| SARIMA(0,0,1)(1,1,0)₁₂ | **1,538.81** | **1,970.06** | **4.89%** |
+
+SARIMA reduced test MAE by 3.75% versus repeating last year. The baseline narrowly won on the single validation window. The 13 test windows overlap, covering only 24 distinct months. Residual autocorrelation remains and the nominal 95% SARIMA intervals covered 87.8% of test predictions.
+
+[Order selection](results/monthly_selection.csv) · [Validation and test scores](results/monthly_scores.csv) · [Predictions and intervals](results/monthly_forecasts.csv) · [Ljung–Box tests](results/monthly_diagnostics.csv)
+
+### Hourly forecasts
+
+[Hourly scores](results/hourly_scores.csv) cover PJME at 24 and 168 hours and Tetouan Zone 1 at 24 hours. Each fit uses eight recent weeks. The hourly SARIMAX model adds daily and weekly Fourier terms to ARIMA(2,0,0) errors. Only the Tetouan weather variant uses measured future weather, an assumption of perfect forecasts. Compare it separately from the runs without weather.
+
+The commands replace their own result files. Evaluation time includes refitting and forecasting across all origins and excludes order selection. The notebook recalculates monthly results in a temporary directory and reads the saved hourly scores.
+
 ## Project Structure
 
 ```text
@@ -74,7 +106,10 @@ save_results(result, "my_model", notes="initial run")
 ├── notebooks/          # EDA, baselines, and model experiments
 ├── src/
 │   ├── data.py         # Dataset loaders and cleaning pipelines
-│   └── evaluate.py     # Chronological splits, rolling-origin CV, and metrics
+│   ├── evaluate.py     # Chronological splits, rolling-origin CV, and metrics
+│   ├── models_stats.py # Monthly ARIMA and SARIMA, hourly ARIMA and SARIMAX
+│   └── run_stats.py    # Order selection, rolling forecasts, and diagnostics
+├── tests/              # Forecast and evaluation checks
 ├── results/            # Saved evaluation metrics (CSV) and figures
 ├── reports/            # Final report and presentation slides
 ├── PROJECT_PLAN.md     # Detailed 6-week plan and task breakdown
